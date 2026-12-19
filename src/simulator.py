@@ -1,4 +1,5 @@
 import numpy as np
+import matplotlib.pyplot as plt
 
 # Constants
 light_speed = 299792458  # Speed of light in meters per second
@@ -32,8 +33,24 @@ def simulate_target(R, v):
     return np.exp(1j * 2 * np.pi * phase_grid)
 
 
+
+
+def simulate_scene(targets, snr_db, rng):
+    """Simulate the received signal from multiple targets with noise."""
+
+    received_signal = (rng.standard_normal((N_c, N_s)) + 1j * rng.standard_normal((N_c, N_s))) / np.sqrt(2)
+    A = 10 ** (snr_db / 20)
+    
+    for R, v in targets:
+        received_signal += A * simulate_target(R, v)
+
+    return received_signal
+
+
+
+# Tests
 def test_simulate_target():
-    """Test the simlulate_target function."""
+    """Test the simulate_target function."""
     R = 1000  # Target range in meters
     v = 20  # Target velocity in m/s
 
@@ -41,8 +58,28 @@ def test_simulate_target():
     f_d = 2 * v / wavelength
 
     assert received_signal.shape == (N_c, N_s), "Received signal shape is incorrect."
-    assert np.allclose(np.abs(received_signal), 1), "Received signal magnitude is 1."
+    assert np.allclose(np.abs(received_signal), 1), "Received signal magnitude is not 1."
     assert np.isclose(np.angle(received_signal[1, 0] / received_signal[0, 0]), 2*np.pi*f_d*T_c), "Phase of the first sample is not zero."
+
+
+def test_simulate_scene():
+    """Test the simulate_scene function."""
+    targets = [(1000, 20), (1500, -30), (500, 0)]  # List of targets with (range, velocity)
+    snr_db = 10  # Signal-to-noise ratio in dB
+    rng = np.random.default_rng(seed=42)  # Random number generator
+
+    noise_only = simulate_scene([], snr_db, rng)
+    noise_power = np.mean(np.abs(noise_only)**2)
+    assert abs(noise_power - 1) < 0.05, "Noise power is not 1."
+
+    received_signal = simulate_scene(targets, snr_db, rng)
+
+    assert received_signal.shape == (N_c, N_s), "Received signal shape is incorrect."
+    assert np.all(np.isfinite(received_signal)), "Received signal contains non-finite values."
+
+
 
 if __name__ == "__main__":
     test_simulate_target()
+    test_simulate_scene()
+
